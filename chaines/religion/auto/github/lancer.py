@@ -1,5 +1,5 @@
 """GitHub Actions : fabrique une vidéo de la chaîne religion et l'envoie sur Google Drive (dossier Religion/).
-Lancé chaque jour par .github/workflows/religion.yml ; ne fabrique une vidéo que si la précédente date d'au moins 20 h
+Lancé chaque jour par .github/workflows/religion.yml ; ne fabrique une vidéo que si la précédente date d'au moins 6 h
 (= 1 vidéo par jour), sauf avec --forcer (lancement manuel).
 Script : Gemini (secret GEMINI_API_KEY). Voix : Qwen3-TTS 0.6B sur CPU. Drive : rclone (secret RCLONE_CONF)."""
 import datetime, glob, json, os, subprocess, sys, traceback
@@ -28,7 +28,7 @@ def main():
     der = e.get("derniere_video")
     if der and "--forcer" not in sys.argv:
         h = (maintenant() - datetime.datetime.fromisoformat(der)).total_seconds() / 3600
-        if h < 20: print(f"Dernière vidéo il y a {h:.0f} h : pas de vidéo aujourd'hui (1 par jour)."); return
+        if h < 6: print(f"Dernière vidéo il y a {h:.0f} h : pas de vidéo aujourd'hui (1 par jour)."); return
     for essai in range(3):                    # si un script est refusé par les vérifications, on change de hadith
         run = RUNS / (f"{maintenant():%Y-%m-%d}_religion" + (f"_{essai}" if essai else ""))
         try:

@@ -45,6 +45,7 @@ jobs:
           pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q qwen-tts==0.1.1 transformers==4.57.3 accelerate==1.12.0 faster-whisper soundfile pillow numpy
       - name: Vidéo
+        if: ${{ inputs.he != 'test' }}          # he=test : vérifie seulement l'installation et l'accès aux voix
         run: |
           cd chaines/religion/auto
           python github/lancer.py ${{ github.event_name == 'workflow_dispatch' && '--forcer' || '' }}
