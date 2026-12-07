@@ -3,7 +3,7 @@
 name: video-religion
 on:
   schedule:
-    - cron: "15 19 * * *"     # 20 h 15 heure de Paris (hiver) -> vidéo sur le Drive vers 22 h
+    - cron: "0 18 * * *"      # 19 h heure de Paris (hiver) -> vidéo sur le Drive avant 22 h
   workflow_dispatch:
     inputs:
       he:
