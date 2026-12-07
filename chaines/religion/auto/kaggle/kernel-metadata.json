@@ -1,0 +1,3 @@
+{"id": "hassanoubram/religion-auto", "title": "religion-auto", "code_file": "religion_auto.py", "language": "python",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true,
+ "dataset_sources": ["hassanoubram/studio-religion-auto", "hassanoubram/religion-config"], "competition_sources": [], "kernel_sources": []}

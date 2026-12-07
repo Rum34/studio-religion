@@ -1,0 +1,6 @@
+chaines/religion/auto/runs/
+chaines/religion/auto/etat.json
+chaines/religion/voix/*.wav
+__pycache__/
+.env
+*.conf

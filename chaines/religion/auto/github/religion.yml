@@ -1,0 +1,61 @@
+# Copié par sync_repo.sh dans .github/workflows/ du dépôt Rum34/studio-religion-auto.
+# Une vidéo par jour (prête vers 22 h, heure de Paris). Lancement manuel = vidéo forcée (+ hadith imposé possible).
+name: video-religion
+on:
+  schedule:
+    - cron: "15 19 * * *"     # 20 h 15 heure de Paris (hiver) -> vidéo sur le Drive vers 22 h
+  workflow_dispatch:
+    inputs:
+      he:
+        description: "id HadeethEnc imposé (vide = choix automatique)"
+        required: false
+        default: ""
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      PYTHONIOENCODING: utf-8
+      HF_HOME: /home/runner/hf
+      RELIGION_RUNS: /tmp/runs
+      RELIGION_ETAT: /tmp/etat.json
+      TOKENIZERS_PARALLELISM: "false"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      RELIGION_HE: ${{ inputs.he }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Modèles (cache)
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/hf
+          key: hf-qwen-tts-0.6b-whisper-v1
+      - name: Outils
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONF }}
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
+          curl -sSLo /tmp/rc.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip
+          unzip -q -o /tmp/rc.zip -d /tmp && sudo cp /tmp/rclone-*-linux-amd64/rclone /usr/local/bin/
+          mkdir -p ~/.config/rclone && echo "$RCLONE_CONF" > ~/.config/rclone/rclone.conf
+          rclone copy gdrive:Religion/.voix chaines/religion/voix     # voix de référence : sur le Drive privé, pas dans le dépôt
+          ls chaines/religion/voix/narrateur_ref.wav chaines/religion/voix/voix2_ref.wav
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts==0.1.1 transformers==4.57.3 accelerate==1.12.0 faster-whisper soundfile pillow numpy
+      - name: Vidéo
+        run: |
+          cd chaines/religion/auto
+          python github/lancer.py ${{ github.event_name == 'workflow_dispatch' && '--forcer' || '' }}
+      - name: Garder la vidéo (secours)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-religion
+          path: |
+            /tmp/runs/**/*.mp4
+            /tmp/runs/**/*.txt
+            /tmp/runs/**/*.jpg
+          retention-days: 5
+          if-no-files-found: ignore
