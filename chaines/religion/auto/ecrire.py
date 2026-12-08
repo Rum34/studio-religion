@@ -249,6 +249,24 @@ Français impeccable, chaque phrase finit par . ? ! ou …
 Réponds UNIQUEMENT avec un objet JSON : {"titre": "...", "accroche": "...", "lecon": ["...", ...]}"""
 
 
+CONTROLE = """Tu es un correcteur de français très exigeant. On te donne des phrases (titre, accroche, leçons) en JSON.
+Tu ne corriges rien : tu CHERCHES les fautes. Vérifie un par un : accord du verbe avec son sujet (y compris dans les questions,
+ex. « Quel geste ont valu » est FAUX -> « Quel geste a valu »), accords en genre et en nombre, conjugaison, participes passés,
+genre des noms (« le salut »), orthographe, prépositions, phrases bancales. Ignore le style et les noms propres translittérés.
+Réponds UNIQUEMENT en JSON : {"fautes": [{"phrase": "...", "faute": "...", "correction": "..."}]} ; liste vide s'il n'y a AUCUNE faute."""
+
+
+def controle(llm, x):
+    """Contrôle final par le LLM : renvoie la liste des fautes trouvées (vide = OK)."""
+    if llm is None: return []
+    try:
+        r = extraire_json(llm(CONTROLE, json.dumps({k: x[k] for k in ("titre", "accroche", "lecon")}, ensure_ascii=False), temp=0.1))
+        return [f"faute de français (contrôleur) : « {f.get('phrase', '')[:80]} » : {f.get('faute', '')} -> {f.get('correction', '')}"
+                for f in r.get("fautes", []) if f.get("correction") and norm(f.get("correction", "")) != norm(f.get("phrase", ""))]
+    except Exception as e:
+        print("contrôle ignoré :", e); return []
+
+
 def ligne_intro(h):
     """Première ligne lue, tirée du texte HadeethEnc avant le 1er « (qui parle ?), sans rien inventer."""
     intro = re.sub(r"\s+", " ", h["text"].split("«")[0]).strip()
@@ -380,6 +398,7 @@ def main():
                     except Exception as e:
                         print("relecture ignorée :", e)
                 x, fautes = corriger_grammaire(x)          # LanguageTool : corrige seul, refuse s'il reste une faute
+                fautes += controle(llm, x)                 # contrôleur séparé : ne corrige pas, cherche les fautes
                 d = complet(x); pb = verifier(d, h) + fautes
             else:
                 d = complet(x)

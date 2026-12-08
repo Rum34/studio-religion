@@ -1,15 +1,19 @@
-# Copié par sync_repo.sh dans .github/workflows/ du dépôt Rum34/studio-religion-auto.
+# Copié par sync_repo.sh dans .github/workflows/ du dépôt Rum34/studio-religion.
 # Une vidéo par jour (prête vers 22 h, heure de Paris). Lancement manuel = vidéo forcée (+ hadith imposé possible).
 name: video-religion
 on:
   schedule:
-    - cron: "0 18 * * *"      # 19 h heure de Paris (hiver) -> vidéo sur le Drive avant 22 h
+    - cron: "17 17 * * *"     # 18 h 17 heure de Paris (hiver) ; minute « bizarre » = moins de retard chez GitHub
+    - cron: "43 18 * * *"     # secours 19 h 43 : ne fait rien si la vidéo du jour est déjà faite (délai mini 6 h)
   workflow_dispatch:
     inputs:
       he:
         description: "id HadeethEnc imposé (vide = choix automatique)"
         required: false
         default: ""
+concurrency:                   # jamais deux fabrications en même temps (la 2e attend la fin de la 1re)
+  group: video-religion
+  cancel-in-progress: false
 jobs:
   video:
     runs-on: ubuntu-latest
