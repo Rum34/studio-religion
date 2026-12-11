@@ -149,6 +149,9 @@ def sous_titres(subs, words):
     sc = []
     for vid, off in subs:
         cs = chunks(words[vid]["words"], maxc=40)
+        for i in range(len(cs) - 1, 0, -1):  # ﷺ ne commence jamais un sous-titre : il reste collé à « Prophète »
+            while cs[i] and "ﷺ" in cs[i][0]["w"]: cs[i - 1].append(cs[i].pop(0))
+        cs = [c for c in cs if c]
         for i, c in enumerate(cs):
             s = off + c[0]["s"] - 0.05
             e = off + (cs[i + 1][0]["s"] - 0.05 if i + 1 < len(cs) else c[-1]["e"] + 0.35)
