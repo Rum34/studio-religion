@@ -174,8 +174,8 @@ def dessiner_sub(im, t, sc):
             larg = [sum(lw[i] for i in L) + sp * (len(L) - 1) for L in lignes]
             if max(larg) <= maxw or taille <= 56: break
             taille -= 4
-        lh = taille * 1.27; y0 = 1150 - (len(lignes) - 1) * lh / 2
-        bw = max(max(larg) + 110, 560); bh = len(lignes) * lh + 34
+        lh = taille * 1.27; bw = max(max(larg) + 110, 560); bh = len(lignes) * lh + 34
+        y0 = 1245 - bh / 2 + 10  # bandeau centré à ~65 % de la hauteur (comme la planche validée)
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(ov).rounded_rectangle(((W - bw) / 2, y0 - 10, (W + bw) / 2, y0 - 10 + bh), 36,
                                              fill=(8, 10, 16, int(170 * a)))
