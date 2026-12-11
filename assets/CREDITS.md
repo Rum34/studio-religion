@@ -50,7 +50,7 @@ Seulement des fichiers libres pour un usage commercial (CC0, ou Pixabay License)
 | sfx/vagues_synth.wav, sfx/tonnerre_synth.wav | anciennes versions synthétiques (`scripts/make_sfx.py`), renommées pour laisser place aux versions réalistes .ogg | originaux, aucune licence tierce |
 - chaines/religion/voix/saws_freesound_788916.mp3 — « sallallahu alayhi wa sallam », ibrahim_baig, Freesound 788916, CC0
 
-- assets/hdri/ballroom_2k.hdr, music_hall_01_2k.hdr — Poly Haven (polyhaven.com), CC0
+- assets/hdri/ballroom_2k.hdr, music_hall_01_2k.hdr, spiaggia_di_mondello_2k.hdr, the_sky_is_on_fire_2k.hdr, shanghai_bund_2k.hdr, glasshouse_interior_2k.hdr — Poly Haven (polyhaven.com), CC0
 - assets/models/horse_quaternius.glb — Horse by Quaternius (poly.pizza/m/qvTrSG9pZF), CC0
 - assets/models/soldat_quaternius.glb — Character Animated by Quaternius (poly.pizza/m/DgOCW9ZCRJ), CC0
 - assets/models/canon.glb — Cannon (poly.pizza/m/qIAvoaawib), CC0
@@ -59,3 +59,22 @@ Seulement des fichiers libres pour un usage commercial (CC0, ou Pixabay License)
 - assets/models/sapin.glb — Pine by Quaternius (poly.pizza/m/igSu0cPoBz), CC0
 - sfx/oiseaux_synth.wav, cloches_synth.wav, horloge_synth.wav, tambour_synth.wav — synthétisés par tools/synth_sfx.py (originaux, aucun droit tiers)
 | sfx/oiseaux.ogg | « Spring forest birdsong - 2025.03 2 » — https://freesound.org/s/794578/ (aperçu HQ, 30 s, passe-haut 300 Hz, loudnorm -16 LUFS, mono 48 kHz Vorbis) | CC0 1.0 |
+| sfx/couteau_lame.wav | « Knife/sword swing » par spycrah — https://freesound.org/people/spycrah/sounds/471097/ (extrait 1,55 → 2,1 s) | CC0 1.0 |
+| sfx/couteau_coupe1-4.wav | « Food - Slicing a fruit » par Vrymaa — https://freesound.org/people/Vrymaa/sounds/807394/ (4 coupes extraites) | CC0 1.0 |
+| sfx/couteau_agrume1-2.wav | « Cutting Lemon Or Orange » par IENBA — https://freesound.org/people/IENBA/sounds/703058/ (2 coupes extraites) | CC0 1.0 |
+
+## espace/starmap_2020_8k.exr
+- NASA/Goddard Space Flight Center Scientific Visualization Studio, *Deep Star Maps 2020* (https://svs.gsfc.nasa.gov/4851). Gaia DR2: ESA/Gaia/DPAC. Usage libre, crédit conseillé.
+
+## espace/nebuleuses/
+- oeil_de_chat.jpg : NASA, ESA, HEIC and The Hubble Heritage Team (STScI/AURA) — heic0414a, CC BY 4.0
+- papillon.jpg : NASA, ESA and the Hubble SM4 ERO Team — heic0910h, CC BY 4.0
+- sablier.jpg : NASA, ESA, CSA, STScI (Webb) — weic2219a, CC BY 4.0
+
+## espace/montagnes/ (ESO, CC BY 4.0 — crédit « ESO » + photographe)
+- babak-8732 : ESO (photographe : voir la page)
+- potw1434a, colosimo-130704-004, potw1052a, potw1226a, eso1907d, potw2227a, beletsky-paranal-18-cc : ESO (voir la page eso.org/public/images/<id>/ pour le nom du photographe)
+
+- nebuleuses/ (ajouts) : v838_monocerotis (heic0503a), tete_de_cheval (heic1307a) : NASA, ESA, Hubble ; falaises_cosmiques (weic2205a), piliers_creation (weic2216a), anneau_disque (weic2318a) : NASA, ESA, CSA, STScI (Webb) — CC BY 4.0
+- espace/eso/ : 32 photos ESO, CC BY 4.0 (crédit « ESO »)
+| sfx/asmr/<id>_NN.wav (coups isolés par projects/sculptfruit/065-devine-grenouille/sons.py : passe-haut 90 Hz, normalisés) | Freesound CC0 : 850287 « Chopping Carrots on Cutting Board With a Knife » (Iman.Media) ; 716548 « Chopping onion » (AudioPapkin) ; 272220 « cutting peppers chopping board knife » (spanrucker) ; 444308 « cutting_board_02.wav » (allanox) ; 577779 « cutting board chops scrapes.flac » (TRP) ; 627197 « Chopping fruit_Short.wav » (KaleidacousticsAudio) ; 832057 « Slicing Apples » (HOrvi64) — aperçus HQ | CC0 1.0 |

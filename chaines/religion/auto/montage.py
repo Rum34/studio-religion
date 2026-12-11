@@ -141,7 +141,7 @@ def chunks(ws, maxc=24):
 def sous_titres(subs, words):
     sc = []
     for vid, off in subs:
-        cs = chunks(words[vid]["words"])
+        cs = chunks(words[vid]["words"], maxc=40)
         for i, c in enumerate(cs):
             s = off + c[0]["s"] - 0.05
             e = off + (cs[i + 1][0]["s"] - 0.05 if i + 1 < len(cs) else c[-1]["e"] + 0.35)
@@ -155,20 +155,39 @@ def dessiner_sub(im, t, sc):
     d = ImageDraw.Draw(im)
     for s, e, ws in sc:
         if not (s <= t < e): continue
-        k = 0.8 + 0.2 * ease((t - s) / 0.12)
-        f = font(F_BLACK, 80 * k); fs = font(F_SAWS, 120 * k)
-        parts = [(w, fs if "ﷺ" in w else f, ts) for w, ts in ws]
-        sp = d.textlength(" ", font=f)
-        tw = sum(d.textlength(w, font=ff) for w, ff, _ in parts) + sp * (len(parts) - 1)
-        if tw > W - 60:
-            k2 = (W - 60) / tw; f = font(F_BLACK, 80 * k * k2); fs = font(F_SAWS, 120 * k * k2)
-            parts = [(w, fs if "ﷺ" in w else f, ts) for w, ts in ws]; sp = d.textlength(" ", font=f)
-            tw = sum(d.textlength(w, font=ff) for w, ff, _ in parts) + sp * (len(parts) - 1)
-        x = (W - tw) / 2; y = 1180 - 40 * k
-        for w, ff, ts in parts:
-            col = (255, 196, 70) if ts <= t else (255, 255, 255)
-            d.text((x, y + (-30 * k if ff is fs else 0)), w, font=ff, fill=col, stroke_width=9, stroke_fill=(12, 10, 8))
-            x += d.textlength(w, font=ff) + sp
+        # Style « bandeau + livre » (validé 2026-12-11) : Amiri crème sur bandeau sombre arrondi, 2 lignes max,
+        # mot en cours doré et souligné. Taille fixe ; ne réduit que si un mot très long déborde.
+        a = ease((t - s) / 0.15)
+        mots = [w for w, _ in ws]; cur = max([i for i, (_, ts) in enumerate(ws) if ts <= t], default=-1)
+        taille, maxw = 88, W - 220
+        while True:
+            f = font(F_SAWS, taille); sp = d.textlength(" ", font=f)
+            lw = [d.textlength(m, font=f) for m in mots]
+            tot = sum(lw) + sp * (len(mots) - 1)
+            if tot <= maxw: lignes = [list(range(len(mots)))]
+            else:  # coupe équilibrée en 2 lignes
+                best = None
+                for c in range(1, len(mots)):
+                    g = sum(lw[:c]) + sp * (c - 1); dr = sum(lw[c:]) + sp * (len(mots) - c - 1)
+                    if best is None or max(g, dr) < best[0]: best = (max(g, dr), c)
+                lignes = [list(range(best[1])), list(range(best[1], len(mots)))]
+            larg = [sum(lw[i] for i in L) + sp * (len(L) - 1) for L in lignes]
+            if max(larg) <= maxw or taille <= 56: break
+            taille -= 4
+        lh = taille * 1.27; y0 = 1150 - (len(lignes) - 1) * lh / 2
+        bw = max(max(larg) + 110, 560); bh = len(lignes) * lh + 34
+        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(ov).rounded_rectangle(((W - bw) / 2, y0 - 10, (W + bw) / 2, y0 - 10 + bh), 36,
+                                             fill=(8, 10, 16, int(170 * a)))
+        im.paste(ov, (0, 0), ov); d = ImageDraw.Draw(im)
+        for L, lg, li in zip(lignes, larg, range(len(lignes))):
+            x = (W - lg) / 2; y = y0 + li * lh
+            for i in L:
+                actif = i == cur and "ﷺ" not in mots[i]
+                col = (255, 200, 90) if actif else (255, 246, 228)
+                d.text((x, y), mots[i], font=f, fill=col)
+                if actif: d.line((x, y + taille * 1.2, x + lw[i], y + taille * 1.2), fill=col, width=5)
+                x += lw[i] + sp
 
 
 def lignes_titre(titre, d, f, maxw):
