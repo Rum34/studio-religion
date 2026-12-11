@@ -114,6 +114,11 @@ def timeline(lines, words):
     return voix, subs, t
 
 
+PETITS = {"le", "la", "les", "l'", "un", "une", "des", "de", "du", "d'", "à", "au", "aux", "et", "ou", "ne", "n'", "que",
+          "qu'", "qui", "chez", "en", "dans", "sur", "par", "pour", "avec", "sans", "son", "sa", "ses", "mon", "ma", "mes",
+          "ton", "ta", "tes", "ce", "cet", "cette", "il", "elle", "je", "tu", "nous", "vous", "ils", "elles", "se", "s'", "lui", "y"}
+
+
 def chunks(ws, maxc=24):
     """Coupe aux ponctuations, puis découpe chaque morceau long en parts équilibrées (jamais un mot seul en fin)."""
     clauses, cur = [], []
@@ -131,7 +136,9 @@ def chunks(ws, maxc=24):
         cible, part, acc = L / n, [], 0
         for w in c:
             if part and acc + len(w["w"]) / 2 > cible and len(out) < 10**6:
-                out.append(part); part, acc = [], 0
+                reste = []  # ne jamais finir une ligne sur un petit mot (« chez le », « et ne »)
+                while len(part) > 1 and part[-1]["w"].lower().strip("«»\"“”") in PETITS: reste.insert(0, part.pop())
+                out.append(part); part = reste; acc = sum(len(x["w"]) + 1 for x in reste)
             part.append(w); acc += len(w["w"]) + 1
         if len(part) == 1 and out: out[-1] = out[-1] + part
         else: out.append(part)
@@ -205,9 +212,14 @@ def dessiner_titre(im, t, titre, fin_t):
     sz = 120; f = font(F_BLACK, sz)
     ls = lignes_titre(titre, d, f, W - 120)
     while len(ls) > 3 or any(d.textlength(l, font=f) > W - 80 for l in ls): sz -= 6; f = font(F_BLACK, sz); ls = lignes_titre(titre, d, f, W - 120)
-    for i, l in enumerate(ls):
-        d.text(((W - d.textlength(l, font=f)) / 2, 330 + i * sz * 1.12), l, font=f, fill=(255, 238, 205, int(255 * a)),
-               stroke_width=11, stroke_fill=(15, 10, 6, int(255 * a)))
+    fs = font(F_SAWS, sz * 1.25); col = (255, 238, 205, int(255 * a)); sc = (15, 10, 6, int(255 * a))
+    for i, l in enumerate(ls):  # ﷺ absent de Montserrat : dessiné en Amiri
+        morceaux = l.split("ﷺ"); y = 330 + i * sz * 1.12
+        x = (W - sum(d.textlength(m, font=f) for m in morceaux) - d.textlength("ﷺ", font=fs) * (len(morceaux) - 1)) / 2
+        for j, m in enumerate(morceaux):
+            d.text((x, y), m, font=f, fill=col, stroke_width=11, stroke_fill=sc); x += d.textlength(m, font=f)
+            if j < len(morceaux) - 1:
+                d.text((x, y - sz * 0.3), "ﷺ", font=fs, fill=col, stroke_width=6, stroke_fill=sc); x += d.textlength("ﷺ", font=fs)
     im.paste(ov, (0, 0), ov)
 
 
