@@ -41,8 +41,11 @@ def sources(run):
     pub = ["TITRE", lines[0]["text"], "", "DESCRIPTION", lines[1]["text"], "",
            "Apprenons ensemble notre belle religion, simplement.", "", "📖 " + src,
            *(["Traduction : HadeethEnc.com"] if h.get("hadeethenc_id") else []), "",
-           "Abonne-toi pour d'autres histoires 🤍", "", "#hadith #islam #prophete #rappel #sunnah #shorts", "",
-           "(TikTok : même description sans #shorts)",
+           "Abonne-toi pour d'autres histoires 🤍", "",
+           *((["#hadith #islam #prophete #rappel #sunnah", "",
+               "FORMAT HORIZONTAL (plus de 2:59) : vidéo YouTube classique, pas un Short."])
+             if fond.get("format") == "horizontal" else
+             ["#hadith #islam #prophete #rappel #sunnah #shorts", "", "(TikTok : même description sans #shorts)"]),
            "(Titre et description tirés du script vérifié : relis-les avant de publier.)"]
     (run / "publication.txt").write_text("\n".join(pub), encoding="utf-8")
 

@@ -1,6 +1,7 @@
 """Étape 5 : montage. Fond tiré au hasard (vidéo de fonds/ en boucle, muette, teintée ; ou dégradé façon ciel)
 + titre + sous-titres + parchemin source (2 s, muet) -> fin Taha 20:55 -> abonne-toi FR/EN.
-python montage.py <dossier_run> [--planche]"""
+Plus de 2:59 au total (récit + fin + abonne-toi) -> vidéo HORIZONTALE 1920x1080 (plus un Short).
+python montage.py <dossier_run> [--planche] [--horizontal]"""
 import math, random, re, subprocess, sys, zlib
 from pathlib import Path
 import numpy as np, soundfile as sf
@@ -8,6 +9,8 @@ from PIL import Image, ImageDraw, ImageFont
 from commun import (W, H, FPS, SR, F_BLACK, F_MED, F_SAWS, FONDS, FIN, CIEL, CACHE, lire_json, ecrire_json)
 
 LEAD, GAP, GAP_LONG, PARCH = 0.4, 0.38, 0.65, 2.0
+MAX_SHORT = 179.0      # au-delà de 2:59, YouTube ne la prend plus en Short -> format horizontal
+HORIZ = False          # mis à True par main() quand la vidéo dépasse MAX_SHORT (W, H passent à 1920x1080)
 TEINTES = {"naturel": "eq=saturation=0.9", "noir et blanc": "hue=s=0", "sépia": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131",
            "bleu nuit": "colorbalance=bs=0.35:bm=0.2:rs=-0.15:rm=-0.1,eq=saturation=0.7"}
 DEGRADES = {"noir → blanc": ("0x0b0b0e", "0xeeeeee"), "marron → blanc": ("0x3a2414", "0xf3e7d6"), "bleu → blanc": ("0x0d2a5c", "0xeaf3ff"),
@@ -84,14 +87,15 @@ def flux_fond(f, dur):
     if f["type"] == "video":
         src = FONDS / f["fichier"]
         d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)], capture_output=True, text=True).stdout)
-        vf = (f"scale=-2:2160,crop=1080:1920:x='(iw-1080)/2+{f['sens']}*(iw-1080)/2*0.8*sin(t/14)':y='(ih-1920)/2',fps={FPS},"
+        sc = f"scale={round(W * 1.25)}:-2" if HORIZ else "scale=-2:2160"
+        vf = (f"{sc},crop={W}:{H}:x='(iw-{W})/2+{f['sens']}*(iw-{W})/2*0.8*sin(t/14)':y='(ih-{H})/2',fps={FPS},"
               f"{TEINTES[f['teinte']]},eq=brightness=0.06:contrast=1.15")
         cmd = ["ffmpeg", "-v", "error", "-stream_loop", "-1", "-ss", str(f["debut"] % max(1, d - 1)), "-i", str(src), "-t", str(dur), "-an", "-vf", vf]
     else:
         c0, c1 = DEGRADES[f["nom"]]
         if f["sens"] < 0: c0, c1 = c1, c0
         cmd = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-               f"gradients=s={W}x2600:c0={c0}:c1={c1}:x0=540:y0=0:x1=540:y1=2600:nb_colors=2:type=linear:speed=0:rate={FPS}:duration={dur}",
+               f"gradients=s={W}x{H + 680}:c0={c0}:c1={c1}:x0={W // 2}:y0=0:x1={W // 2}:y1={H + 680}:nb_colors=2:type=linear:speed=0:rate={FPS}:duration={dur}",
                "-vf", f"crop={W}:{H}:0:'340+{f['sens']}*330*sin(t/9)',noise=alls=5:allf=t,vignette=PI/5"]
     p = subprocess.Popen(cmd + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     n, last = 0, None
@@ -169,7 +173,7 @@ def dessiner_sub(im, t, sc):
         # mot en cours doré et souligné. Taille fixe ; ne réduit que si un mot très long déborde.
         a = ease((t - s) / 0.15)
         mots = [w for w, _ in ws]; cur = max([i for i, (_, ts) in enumerate(ws) if ts <= t], default=-1)
-        taille, maxw = 88, W - 220
+        taille, maxw = (74, 1500) if HORIZ else (88, W - 220)
         while True:
             f = font(F_SAWS, taille); sp = d.textlength(" ", font=f)
             lw = [d.textlength(m, font=f) for m in mots]
@@ -185,7 +189,7 @@ def dessiner_sub(im, t, sc):
             if max(larg) <= maxw or taille <= 56: break
             taille -= 4
         lh = taille * 1.27; bw = max(max(larg) + 110, 560); bh = len(lignes) * lh + 34
-        y0 = 1245 - bh / 2 + 10  # bandeau centré à ~65 % de la hauteur (comme la planche validée)
+        y0 = (H * 0.80 if HORIZ else 1245) - bh / 2 + 10  # vertical : ~65 % de la hauteur (planche validée) ; horizontal : tiers bas
         ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(ov).rounded_rectangle(((W - bw) / 2, y0 - 10, (W + bw) / 2, y0 - 10 + bh), 36,
                                              fill=(8, 10, 16, int(170 * a)))
@@ -212,12 +216,12 @@ def dessiner_titre(im, t, titre, fin_t):
     if t > fin_t + 0.6: return
     a = ease(t / 0.5) * (1 - ease((t - fin_t) / 0.6))
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-    sz = 120; f = font(F_BLACK, sz)
-    ls = lignes_titre(titre, d, f, W - 120)
-    while len(ls) > 3 or any(d.textlength(l, font=f) > W - 80 for l in ls): sz -= 6; f = font(F_BLACK, sz); ls = lignes_titre(titre, d, f, W - 120)
+    sz = 120; f = font(F_BLACK, sz); mw = 1500 if HORIZ else W - 120
+    ls = lignes_titre(titre, d, f, mw)
+    while len(ls) > 3 or any(d.textlength(l, font=f) > mw + 40 for l in ls): sz -= 6; f = font(F_BLACK, sz); ls = lignes_titre(titre, d, f, mw)
     fs = font(F_SAWS, sz * 1.25); col = (255, 238, 205, int(255 * a)); sc = (15, 10, 6, int(255 * a))
     for i, l in enumerate(ls):  # ﷺ absent de Montserrat : dessiné en Amiri
-        morceaux = l.split("ﷺ"); y = 330 + i * sz * 1.12
+        morceaux = l.split("ﷺ"); y = (H / 2 - len(ls) * sz * 0.56 - 60 if HORIZ else 330) + i * sz * 1.12
         x = (W - sum(d.textlength(m, font=f) for m in morceaux) - d.textlength("ﷺ", font=fs) * (len(morceaux) - 1)) / 2
         for j, m in enumerate(morceaux):
             d.text((x, y), m, font=f, fill=col, stroke_width=11, stroke_fill=sc); x += d.textlength(m, font=f)
@@ -266,7 +270,7 @@ def encoder(frames, n, audio, path):
 
 
 def cta():
-    out = CACHE / "abonne.mp4"
+    out = CACHE / ("abonne_h.mp4" if HORIZ else "abonne.mp4")
     if out.exists(): return out
     WC = lire_json(CACHE / "words_cta.json"); c1, c2 = WC["c1"], WC["c2"]
     T1 = 0.4; T2 = T1 + (c1["end"] - c1["start"]) + 0.35; DUR = T2 + (c2["end"] - c2["start"]) + 1.3
@@ -274,7 +278,8 @@ def cta():
     sky = sky.resize((round(sky.width * k), round(sky.height * k)), Image.LANCZOS).crop((0, 0, W, H))
     def frame(i):
         t = i / FPS; im = sky.copy(); d = ImageDraw.Draw(im, "RGBA")
-        for s, y, t0 in (("Abonne-toi pour", 620, T1), ("de nouveaux récits.", 720, T1), ("Subscribe for", 900, T2), ("new stories.", 990, T2)):
+        dy = -400 if HORIZ else 0  # horizontal : tout remonte de 400 px
+        for s, y, t0 in (("Abonne-toi pour", 620 + dy, T1), ("de nouveaux récits.", 720 + dy, T1), ("Subscribe for", 900 + dy, T2), ("new stories.", 990 + dy, T2)):
             if t < t0: continue
             a = ease((t - t0) / 0.3); f = font(F_BLACK, 84 if t0 == T1 else 70)
             col = (255, 255, 255, int(255 * a)) if t0 == T1 else (255, 226, 150, int(255 * a))
@@ -283,7 +288,7 @@ def cta():
         if since >= 0:
             bk = min(1.0, since / 0.3); bk = (1 + 0.15 * math.sin(bk * math.pi) if bk < 1 else 1.0) * min(1, since / 0.15)
             clic = 1.2 <= since < 1.45; done = since >= 1.45
-            w, h, x, y = 520 * bk, 136 * bk, W / 2, 1300
+            w, h, x, y = 520 * bk, 136 * bk, W / 2, 1300 + dy
             d.rounded_rectangle((x - w / 2 + 8, y - h / 2 + 10, x + w / 2 + 8, y + h / 2 + 10), 68 * bk, fill=(5, 5, 10, 200))
             col = (150, 150, 150) if done else ((180, 25, 25) if clic else (224, 36, 36))
             d.rounded_rectangle((x - w / 2, y - h / 2, x + w / 2, y + h / 2), 68 * bk, fill=col, outline=(20, 15, 15), width=6)
@@ -321,19 +326,30 @@ def miniature(run, fond, h):
             if i < len(morceaux) - 1:
                 d.text((x, y - taille * 0.35), "ﷺ", font=fs, fill=col, stroke_width=4, stroke_fill=(10, 8, 6)); x += d.textlength("ﷺ", font=fs)
         return taille
-    ligne(560, "HADITH", 190, (255, 255, 255))
-    ligne(800, h.get("recueil", ""), 92, (255, 214, 120))
-    if h.get("numero"): ligne(960, f"n° {h['numero']}", 150, (255, 255, 255))
+    Y = dict(hadith=110, recueil=330, numero=450, theme=650, l1=730) if HORIZ else dict(hadith=560, recueil=800, numero=960, theme=1230, l1=1320)
+    ligne(Y["hadith"], "HADITH", 190, (255, 255, 255))
+    ligne(Y["recueil"], h.get("recueil", ""), 92, (255, 214, 120))
+    if h.get("numero"): ligne(Y["numero"], f"n° {h['numero']}", 150, (255, 255, 255))
     livre = h.get("theme", "")
     if livre:
-        ligne(1230, f"{h.get('theme_label', 'Thème')} :", 64, (230, 230, 230), F_MED)
+        ligne(Y["theme"], f"{h.get('theme_label', 'Thème')} :", 64, (230, 230, 230), F_MED)
         ls, cur, f84 = [], "", font(F_BLACK, 84)
         for m in livre.split():
-            if cur and d.textlength((cur + " " + m).replace("ﷺ", "  "), font=f84) > W - 140: ls.append(cur); cur = m
+            if cur and d.textlength((cur + " " + m).replace("ﷺ", "  "), font=f84) > min(W - 140, 1500): ls.append(cur); cur = m
             else: cur = (cur + " " + m).strip()
-        for i, l in enumerate(ls + [cur]): ligne(1320 + i * 100, l, 84, (255, 214, 120))
+        for i, l in enumerate((ls + [cur])[:3 if HORIZ else 9]): ligne(Y["l1"] + i * 100, l, 84, (255, 214, 120))
     im.save(run / "miniature.jpg", quality=92)
     return run / "miniature.jpg"
+
+
+def duree(p):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)],
+                                capture_output=True, text=True).stdout or 0)
+
+
+def duree_cta():
+    WC = lire_json(CACHE / "words_cta.json"); c1, c2 = WC["c1"], WC["c2"]
+    return 0.4 + (c1["end"] - c1["start"]) + 0.35 + (c2["end"] - c2["start"]) + 1.3
 
 
 # --- principal -----------------------------------------------------------------
@@ -342,13 +358,20 @@ def main():
     lines, words, h = lire_json(run / "lines.json"), lire_json(run / "words.json"), lire_json(run / "hadith.json")
     voix, subs, t_fin = timeline(lines, words)
     DUR = t_fin + PARCH
+    total = DUR + duree(FIN) + duree_cta()
+    if total > MAX_SHORT or "--horizontal" in sys.argv:
+        global HORIZ, W, H
+        HORIZ, W, H = True, 1920, 1080
+    print(f"durée totale {total:.1f} s -> {'HORIZONTAL 1920x1080' if HORIZ else 'vertical 1080x1920 (Short)'}", flush=True)
     graine = zlib.crc32(str(h.get("cle") or h["hadithnumber"]).encode()) % 100000
-    fond = choisir_fond(graine); ecrire_json(run / "fond.json", fond)
+    fond = choisir_fond(graine); fond["format"] = "horizontal" if HORIZ else "vertical"; ecrire_json(run / "fond.json", fond)
     miniature(run, fond, h)
     sc = sous_titres(subs, words)
     titre = next(L["text"] for L in lines if L["id"] == "t")
     titre_fin = voix[1][0] + words["n1"]["start"] - 0.2
-    parch = parchemin(h); px, py = (W - parch.width) // 2, (H - parch.height) // 2
+    parch = parchemin(h)
+    if parch.height > H * 0.9: k = H * 0.9 / parch.height; parch = parch.resize((round(parch.width * k), round(parch.height * k)), Image.LANCZOS)
+    px, py = (W - parch.width) // 2, (H - parch.height) // 2
     fl = flux_fond(fond, DUR + 0.2)
 
     def frame(i):
@@ -368,9 +391,9 @@ def main():
         ims, i = [], 0
         for k in range(int(max(ts) * FPS) + 2):
             im = frame(k)
-            if i < len(ts) and k >= ts[i] * FPS: ims.append(im.resize((270, 480))); i += 1
-        sheet = Image.new("RGB", (270 * len(ims), 480))
-        for j, im in enumerate(ims): sheet.paste(im, (j * 270, 0))
+            if i < len(ts) and k >= ts[i] * FPS: ims.append(im.resize((W // 4, H // 4))); i += 1
+        sheet = Image.new("RGB", (W // 4 * len(ims), H // 4))
+        for j, im in enumerate(ims): sheet.paste(im, (j * (W // 4), 0))
         sheet.save(run / "planche.png"); print("planche ok, fond", fond, "durée", round(DUR, 1)); return
 
     audio = np.zeros(int((DUR + 0.3) * SR), np.float32)
@@ -393,8 +416,12 @@ def main():
     partA = run / "recit.mp4"
     encoder(frame, int(DUR * FPS), audio, partA)
     out = run / f"{run.name}.mp4"
+    # fin Taha 20:55 (verticale) : telle quelle en Short ; en horizontal, centrée sur une copie floutée d'elle-même
+    v1 = ("[1:v]split[fa][fb];[fa]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=30:2,eq=brightness=-0.15[fbg];"
+          "[fb]scale=-2:1080[ffg];[fbg][ffg]overlay=(W-w)/2:0,fps=30,format=yuv420p,setsar=1[v1];") if HORIZ else \
+         "[1:v]scale=1080:1920,fps=30,format=yuv420p,setsar=1[v1];"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(partA), "-i", str(FIN), "-i", str(cta()), "-filter_complex",
-                    "[0:v]fps=30,format=yuv420p,setsar=1[v0];[1:v]scale=1080:1920,fps=30,format=yuv420p,setsar=1[v1];[2:v]fps=30,format=yuv420p,setsar=1[v2];"
+                    "[0:v]fps=30,format=yuv420p,setsar=1[v0];" + v1 + "[2:v]fps=30,format=yuv420p,setsar=1[v2];"
                     "[0:a]aresample=48000,aformat=channel_layouts=stereo[a0];[1:a]aresample=48000,aformat=channel_layouts=stereo[a1];[2:a]aresample=48000,aformat=channel_layouts=stereo[a2];"
                     "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]",
                     "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
